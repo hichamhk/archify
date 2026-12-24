@@ -16,6 +16,7 @@ TRUSTED_QUOTES = {
 }
 DEX = "https://api.dexscreener.com"
 GECKO = "https://api.geckoterminal.com/api/v2/networks/solana"
+GECKO_FEEDS = ("dexes/pumpswap/pools", "trending_pools", "dexes/pumpswap/pools?page=2", "pools")
 RUG = "https://api.rugcheck.xyz/v1/tokens"
 
 
@@ -63,7 +64,12 @@ def parse_pairs(pairs):
             volume_h24=_num(volume.get("h24")), volume_h1=_num(volume.get("h1")),
             buys_h1=int(_num(txns.get("buys"))), sells_h1=int(_num(txns.get("sells"))),
             change_h1=_num(change.get("h1")), change_m5=_num(change.get("m5")),
-            created_at=_num(p.get("pairCreatedAt")) / 1000)
+            created_at=_num(p.get("pairCreatedAt")) / 1000,
+            change_h6=_num(change.get("h6")), fdv=_num(p.get("fdv")),
+            # Pump.fun mints normally end in "pump". Being on PumpSwap proves nothing:
+            # anyone can open a pool there.
+            is_pump=base.get("address", "").endswith("pump"),
+            has_social=bool((p.get("info") or {}).get("socials")))
         if not snap.mint or snap.price <= 0 or snap.liquidity <= 0:
             continue
         if snap.mint not in best or snap.liquidity > best[snap.mint].liquidity:
@@ -92,17 +98,22 @@ def parse_safety(report):
 
 class LiveMarket:
     def __init__(self, cfg):
-        self.cfg = cfg
+        self.cfg, self.turn = cfg, 0
 
-    def discover(self):
-        """Returns (mints, errors); one failing feed does not hide the others."""
+    def discover(self, every_feed=False):
+        """Returns (mints, errors); one failing feed does not hide the others.
+
+        GeckoTerminal's free tier is tightly rate-limited, so feeds take turns.
+        """
         found, errors = [], []
         try:
             found += [x.get("tokenAddress") for x in get_json(DEX + "/token-profiles/latest/v1")
                       if x.get("chainId") == "solana"]
         except SourceError as e:
             errors.append(str(e))
-        for feed in ("trending_pools", "pools"):
+        feeds = GECKO_FEEDS if every_feed else (GECKO_FEEDS[self.turn % len(GECKO_FEEDS)],)
+        self.turn += 1
+        for feed in feeds:
             try:
                 for pool in get_json(f"{GECKO}/{feed}").get("data") or []:
                     ident = pool["relationships"]["base_token"]["data"]["id"]

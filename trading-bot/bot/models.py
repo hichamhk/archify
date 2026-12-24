@@ -15,6 +15,10 @@ class Snapshot:
     change_h1: float = 0
     change_m5: float = 0
     created_at: float = 0
+    change_h6: float = 0
+    fdv: float = 0
+    is_pump: bool = False
+    has_social: bool = False
 
 
 @dataclass

@@ -27,12 +27,18 @@ class Analyst:
         c = self.cfg
         age = (now - s.created_at) / 3600 if s.created_at else -1
         txns = s.buys_h1 + s.sells_h1
+        min_liquidity = c.pump_min_liquidity_usd if s.is_pump else c.min_liquidity_usd
+        min_age = c.pump_min_age_hours if s.is_pump else c.min_age_hours
         checks = [
-            (s.liquidity < c.min_liquidity_usd, "low liquidity"),
+            (c.universe == "pump" and not s.is_pump, "not a Pump.fun coin"),
+            (s.liquidity < min_liquidity, "low liquidity"),
             (s.volume_h24 < c.min_volume_h24_usd, "low volume"),
-            (not c.min_age_hours <= age <= c.max_age_hours, "age out of range"),
+            (not min_age <= age <= c.max_age_hours, "age out of range"),
             (txns < c.min_txns_h1, "too few trades"),
             (s.sells_h1 < 0.15 * txns, "almost no sells (possible honeypot)"),
+            (s.volume_h1 < c.min_avg_trade_usd * txns, "tiny trades (possible fake volume)"),
+            (s.fdv > c.max_fdv_to_liquidity * s.liquidity, "valuation far above liquidity"),
+            (s.change_h6 < -c.max_h6_drop_pct, "crashing"),
             (s.change_h1 > c.max_h1_gain_pct, "already pumped"),
             (s.change_h1 <= 0 or s.change_m5 < -5, "no upward momentum"),
         ]
@@ -44,8 +50,12 @@ class Analyst:
             return max(0.0, min(1.0, (x - lo) / (hi - lo)))
         buy_share = s.buys_h1 / max(1, s.buys_h1 + s.sells_h1)
         surge = s.volume_h1 / max(1.0, s.volume_h24 / 24)
-        return round(30 * scale(buy_share, .45, .65) + 25 * scale(surge, .5, 3)
-                     + 25 * scale(s.change_h1, 0, 15) + 20 * scale(s.liquidity, 30_000, 250_000), 1)
+        return round(25 * scale(buy_share, .45, .65) + 25 * scale(surge, .5, 3)
+                     + 25 * scale(s.change_h1, 0, 15) + 20 * scale(s.liquidity, 20_000, 250_000)
+                     + 5 * s.has_social, 1)
+
+    def passes(self, s, now):
+        return not self.screen(s, now) and self.score(s) >= self.cfg.min_score
 
     def analyse(self, s, usd, now):
         """Returns (approved, score, reason)."""
@@ -109,8 +119,13 @@ class Buyer:
     def __init__(self, cfg):
         self.cfg = cfg
 
-    def size(self, state):
-        return round(state.book * self.cfg.position_pct, 2)
+    def size(self, state, s):
+        pct = self.cfg.pump_position_pct if s.is_pump else self.cfg.position_pct
+        return round(state.book * pct, 2)
+
+    def smallest(self, state):
+        pct = min(self.cfg.pump_position_pct, self.cfg.position_pct)
+        return round(state.book * pct, 2)
 
 
 class Seller:

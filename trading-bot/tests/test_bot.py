@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from dataclasses import replace
 
 from bot.agents import RiskManager
 from bot.broker import PaperBroker
@@ -70,6 +71,28 @@ class BotTest(unittest.TestCase):
             e.tick(T0)
             self.assertFalse(e.state.positions, safe)
 
+    def test_pump_coins_use_own_thresholds_and_half_size(self):
+        coin = self.market.coin
+        coin.liquidity, coin.created_at, coin.has_social = 30_000, T0 - 2 * 3600, True
+        coin.change_h1, coin.buys_h1, coin.sells_h1 = 30, 260, 100
+        e = self.engine()
+        e.tick(T0)
+        self.assertFalse(e.state.positions)
+        coin.is_pump = True
+        e.tick(T0 + 3600)
+        self.assertEqual(e.state.positions["M"].initial_cost, 10)
+
+    def test_market_filter(self):
+        e = self.engine()
+        self.assertEqual(e.analyst.screen(self.market.coin, T0), "")
+        for field, value, reason in (
+                ("volume_h1", 500, "tiny trades"), ("fdv", 9e7, "valuation"),
+                ("change_h6", -70, "crashing"), ("sells_h1", 3, "almost no sells"),
+                ("change_h1", 300, "already pumped")):
+            coin = replace(self.market.coin, **{field: value})
+            self.assertIn(reason, e.analyst.screen(coin, T0))
+        self.assertIn("Pump.fun", self.engine(universe="pump").analyst.screen(self.market.coin, T0))
+
     def test_unverifiable_sell_route_rejected(self):
         self.market.no_route = True
         e = self.engine()
@@ -126,10 +149,12 @@ class BotTest(unittest.TestCase):
         halted = 0
         for seed in range(12):
             with tempfile.TemporaryDirectory() as tmp:
-                cfg = Config(max_open_positions=20, position_pct=.04, daily_loss_pct=.99)
+                cfg = Config(max_open_positions=20, position_pct=.04, pump_position_pct=.04, daily_loss_pct=.99)
                 market, now = SimulatedMarket(seed, rug_rate=.02), T0
                 market.advance(now)
-                e = Engine(cfg, market, Store(tmp), now, log=lambda *_: 0)
+                store = Store(tmp)
+                store.save = lambda state: None  # disk syncs only slow this test down
+                e = Engine(cfg, market, store, now, log=lambda *_: 0)
                 for _ in range(1500):
                     now += 60
                     market.advance(now)

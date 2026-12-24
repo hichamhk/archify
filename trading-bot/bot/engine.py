@@ -34,7 +34,7 @@ class Engine:
         if st.day != int(now // 86400):
             st.day, st.day_pnl = int(now // 86400), 0
         self.manage(now)
-        usd = self.buyer.size(st)
+        usd = self.buyer.smallest(st)
         self.risk.update_halt(st, usd)
         if now - self.last_scout >= self.cfg.scout_seconds and not self.risk.veto(st, usd, now):
             self.last_scout = now
@@ -110,10 +110,15 @@ class Engine:
             self.event(now, "error", message=str(e))
             return
         # Best score first, so limited slots go to the strongest candidates.
+        deep = 0
         for s in sorted(snaps.values(), key=self.analyst.score, reverse=True):
-            usd = self.buyer.size(st)
+            usd = self.buyer.size(st, s)
             if self.risk.veto(st, usd, now):
-                return
+                continue  # a smaller position may still fit
+            if self.analyst.passes(s, now):
+                if deep >= self.cfg.max_deep_checks:
+                    continue  # stays unmarked, so it is considered next cycle
+                deep += 1
             self.scout.mark(s.mint, now)
             approved, score, reason = self.analyst.analyse(s, usd, now)
             if not approved:
