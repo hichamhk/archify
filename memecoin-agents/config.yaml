@@ -1,0 +1,66 @@
+# ===== بوت الميم كوينز متعدد الوكلاء (Pump.fun / Solana) =====
+# mode: paper = محاكاة بأسعار حقيقية، بدون مفتاح محفظة وبدون مال حقيقي — ابدأ هنا
+# mode: live  = مال حقيقي! يتطلب التشغيل مع --i-understand-the-risk
+mode: paper
+
+# ---------- مصادر الفرص ----------
+sources:
+  new_tokens: true          # مراقبة كل عملة جديدة على Pump.fun
+  copy_trading: true        # نسخ صفقات المحافظ الناجحة
+
+# ---------- وكيل نسخ المحافظ ----------
+copy:
+  wallets: []               # ضع هنا عناوين محافظ متداولين ناجحين، مثال: ["7xKX...abc", "9pQ...xyz"]
+  follow_sells: true        # إذا باعت المحفظة المنسوخة، نبيع نحن أيضاً
+  min_wallet_buy_sol: 0.5   # تجاهل الصفقات الصغيرة جداً للمحفظة (قد تكون اختبار أو طُعم)
+  pause_after_losses: 3     # أوقف نسخ المحفظة إذا خسرت 3 صفقات متتالية
+  min_win_rate_pct: 35      # أوقف النسخ إذا انخفضت نسبة ربح المحفظة تحت هذا (بعد 5 صفقات)
+
+# ---------- وكيل التحليل (قراءة العملة + حجم التداول) ----------
+analyst:
+  observe_seconds: 45       # مدة مراقبة العملة الجديدة قبل اتخاذ القرار
+  min_volume_sol: 8         # أقل حجم تداول خلال فترة المراقبة
+  min_unique_buyers: 12     # أقل عدد مشترين مختلفين
+  min_buy_sell_ratio: 1.3   # حجم الشراء ÷ حجم البيع
+  max_dev_hold_pct: 10      # أقصى نسبة يملكها المطوّر من العملة
+  max_top_buyer_pct: 15     # أقصى نسبة لأكبر مشترٍ (حماية من التلاعب)
+  min_mcap_sol: 25          # نطاق القيمة السوقية بالـ SOL
+  max_mcap_sol: 300
+  reject_if_dev_sold: true  # ارفض العملة إذا باع المطوّر
+  min_score: 60             # أقل تقييم (من 100) لشراء عملة جديدة
+  min_score_copy: 40        # أقل تقييم عند نسخ محفظة (يعتمد أكثر على سجل المحفظة)
+
+# ---------- وكيل الناراتيف ----------
+narrative:
+  use_claude: true          # يُستخدم فقط إذا وُضع ANTHROPIC_API_KEY في .env
+  claude_model: claude-opus-5-6
+  trending: ["ai", "agent", "trump", "elon", "doge", "pepe", "cat", "dog", "frog", "meme", "sol", "pump", "grok", "musk"]
+  bonus_points: 15          # نقاط إضافية للعملة التي تطابق ناراتيف رائج
+  require_socials: false    # ارفض العملات التي ليس لها تويتر/تيليغرام/موقع
+
+# ---------- وكيل المخاطر ----------
+risk:
+  buy_sol: 0.1              # مبلغ كل صفقة بالـ SOL
+  max_open_positions: 3
+  daily_loss_limit_sol: 0.5 # يتوقف البوت عن الشراء لبقية اليوم بعد هذه الخسارة
+  min_reserve_sol: 0.05     # احتفظ دائماً بهذا الرصيد للرسوم
+  no_rebuy: true            # لا تشترِ نفس العملة مرتين
+
+# ---------- وكيل البيع ----------
+exit:
+  take_profit_pct: [100, 200]   # بيع جزئي عند +100% ثم +200%
+  take_profit_sell_pct: [50, 50] # نسبة البيع عند كل هدف
+  stop_loss_pct: 30              # بيع كامل عند -30%
+  trailing_stop_pct: 25          # بعد الربح: بيع إذا نزل السعر 25% من أعلى قمة
+  max_hold_minutes: 30           # بيع إجباري بعد 30 دقيقة
+  sell_if_dev_sells: true
+
+# ---------- التنفيذ ----------
+execution:
+  slippage_pct: 15
+  priority_fee_sol: 0.0005
+  pool: auto
+  platform_fee_pct: 1.5      # رسوم Pump.fun + PumpPortal التقريبية لكل صفقة (للمحاكاة)
+
+paper:
+  starting_sol: 2.0
