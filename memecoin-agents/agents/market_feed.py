@@ -24,6 +24,7 @@ class MarketFeedAgent:
         self.own_wallet = own_wallet
         self.watched: set[str] = set()
         self.ws = None
+        self.has_key = bool(os.getenv("PUMPPORTAL_API_KEY"))
         self.commands = bus.subscribe("feed.cmd")   # {"watch": mint} / {"unwatch": mint}
 
     def _url(self):
@@ -31,6 +32,9 @@ class MarketFeedAgent:
         return f"{WS_URL}?api-key={key}" if key else WS_URL
 
     async def _send(self, payload):
+        # trade streams need a funded API key; without one PumpPortal only answers with an error
+        if payload["method"] != "subscribeNewToken" and not self.has_key:
+            return
         if self.ws:
             await self.ws.send(json.dumps(payload))
 
@@ -56,6 +60,8 @@ class MarketFeedAgent:
     def handle(self, msg: dict):
         """Route one websocket message onto the bus (also used by tests)."""
         if "txType" not in msg or "mint" not in msg:
+            if msg.get("errors") or msg.get("message"):
+                log.info("PumpPortal: %s", msg.get("errors") or msg.get("message"))
             return
         trader = msg.get("traderPublicKey")
         if msg["txType"] == "create":
@@ -68,6 +74,9 @@ class MarketFeedAgent:
             self.bus.publish("own.trade", msg)
 
     async def run(self):
+        if not self.has_key:
+            log.warning("PUMPPORTAL_API_KEY is not set: only new-token alerts are free. Trade streams "
+                        "(volume analysis, copy trading, exits) need an API key with a funded linked wallet.")
         asyncio.create_task(self._command_loop())
         backoff = 2
         while True:

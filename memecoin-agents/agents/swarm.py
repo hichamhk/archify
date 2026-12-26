@@ -85,15 +85,26 @@ class Swarm:
 
     # ---------- agent loops ----------
     async def on_new_tokens(self):
-        delay = self.cfg["analyst"]["observe_seconds"]
+        a = self.cfg["analyst"]
+        pools = set(self.cfg["sources"].get("pools", ["pump"]))
         while True:
             ev = await self.q_new.get()
+            # free pre-filters BEFORE subscribing to the coin's trades (trade streams are billed)
+            if ev.get("pool", "pump") not in pools:
+                continue
+            dev_pct = float(ev.get("initialBuy") or 0) / 1e9 * 100
+            if dev_pct > a["max_dev_hold_pct"]:
+                log.debug("skip %s: dev bought %.1f%% at launch", ev.get("symbol"), dev_pct)
+                continue
+            if len(self.pending) >= a.get("max_watched", 20):
+                log.debug("skip %s: already watching %d coins", ev.get("symbol"), len(self.pending))
+                continue
             t = self._stats(ev["mint"])
             t.name, t.symbol, t.uri = ev.get("name", ""), ev.get("symbol", ""), ev.get("uri", "")
             t.apply(ev)
             self._watch(ev["mint"])
             self.pending.add(ev["mint"])
-            asyncio.create_task(self.evaluate(ev["mint"], "new_token", delay))
+            asyncio.create_task(self.evaluate(ev["mint"], "new_token", a["observe_seconds"]))
 
     async def on_trades(self):
         while True:

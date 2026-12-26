@@ -221,3 +221,17 @@ def test_claude_narrative_parsing_and_refusal(monkeypatch):
     agent.client = NS(beta=NS(messages=FakeMessages("refusal", "")))
     res2 = asyncio.run(agent.analyze(TokenStats(mint="m2", name="Doge AI", symbol="DAI")))
     assert res2.claude is None and res2.matched == ["ai", "doge"] or set(res2.matched) == {"ai", "doge"}
+
+
+def test_prefilters_skip_other_pools_and_big_dev_buys(tmp_path):
+    s = make(tmp_path, cfg())
+
+    async def script():
+        bonk = Curve("BonkMint").create()
+        bonk["pool"] = "bonk"
+        s.feed.handle(bonk)
+        s.feed.handle(Curve("DevHeavy").create(dev_buy=10))   # dev buys ~25% at launch
+        await asyncio.sleep(0.05)
+
+    asyncio.run(run_swarm(s, script))
+    assert not s.pending and "BonkMint" not in s.tokens and "DevHeavy" not in s.tokens
