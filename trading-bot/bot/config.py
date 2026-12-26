@@ -22,7 +22,7 @@ class Config:
     cooldown_hours: float = 24       # before re-buying the same token
 
     # Seller
-    stop_loss_pct: float = 0.10
+    stop_loss_pct: float = 0.50
     take_profit_pct: float = 0.30
     take_profit_fraction: float = 0.5
     trail_start_pct: float = 0.15

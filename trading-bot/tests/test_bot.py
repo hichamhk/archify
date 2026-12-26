@@ -101,7 +101,10 @@ class BotTest(unittest.TestCase):
 
     def test_stop_loss_and_cooldown(self):
         e = self.opened()
-        self.market.coin.price = .9
+        self.market.coin.price = .6  # a deep dip must not shake us out
+        e.tick(T0 + 100)
+        self.assertIn("M", e.state.positions)
+        self.market.coin.price = .5
         e.tick(T0 + 200)
         self.assertFalse(e.state.positions)
         self.assertEqual(e.store.trades()[0]["reason"], "stop loss")
