@@ -1,0 +1,33 @@
+# ===== إعدادات البوت =====
+# mode: paper   = تداول وهمي ببيانات حقيقية (بدون مفاتيح، بدون مال حقيقي) — ابدأ هنا
+# mode: demo    = حساب Binance Demo Trading (مال وهمي على المنصة، يحتاج مفاتيح الديمو)
+# mode: live    = مال حقيقي! يتطلب تشغيل البوت مع --i-understand-the-risk
+mode: paper
+
+exchange: binanceusdm        # Binance USDT-M Futures (أو bybit, okx ... عبر ccxt)
+symbols: ["BTC/USDT:USDT", "ETH/USDT:USDT"]
+timeframe: 15m
+poll_seconds: 30             # كل كم ثانية يفحص السوق
+
+strategy:
+  ema_fast: 21
+  ema_slow: 55
+  ema_trend: 200             # لا شراء تحت EMA200 ولا بيع فوقه
+  rsi_period: 14
+  rsi_long_max: 70           # لا تدخل شراء إذا RSI متشبع شراء
+  rsi_short_min: 30          # لا تدخل بيع إذا RSI متشبع بيع
+  atr_period: 14
+  atr_stop_mult: 2.0         # وقف الخسارة = 2 × ATR
+  reward_risk: 2.0           # جني الربح = 2 × المخاطرة
+
+risk:
+  leverage: 3                # رافعة منخفضة = أمان أكثر
+  margin_mode: isolated
+  risk_per_trade_pct: 1.0    # أقصى خسارة لكل صفقة = 1% من الرصيد
+  max_position_pct: 30       # أقصى هامش لصفقة واحدة = 30% من الرصيد
+  max_open_positions: 2
+  daily_loss_limit_pct: 4.0  # يتوقف البوت لبقية اليوم إذا خسر 4%
+  fee_pct: 0.05              # عمولة taker تقريبية لكل جهة
+
+paper:
+  starting_balance: 1000     # الرصيد الوهمي بالدولار
