@@ -24,9 +24,10 @@ class SourceError(Exception):
     pass
 
 
-def get_json(url, headers=None, tries=3):
-    req = urllib.request.Request(url, headers={
-        "Accept": "application/json", "User-Agent": "paper-bot/1.0", **(headers or {})})
+def get_json(url, headers=None, tries=3, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, headers={
+        "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "paper-bot/1.0", **(headers or {})})
     for attempt in range(tries):
         try:
             with urllib.request.urlopen(req, timeout=15) as r:
@@ -38,7 +39,8 @@ def get_json(url, headers=None, tries=3):
         except (OSError, ValueError) as e:
             error = e
         if attempt + 1 < tries:
-            time.sleep(2 ** attempt)
+            wait = getattr(error, "headers", None) and error.headers.get("Retry-After")
+            time.sleep(min(30, int(wait)) if wait and wait.isdigit() else 2 ** attempt)
     raise SourceError(f"{urllib.parse.urlsplit(url).netloc}: {error}")
 
 

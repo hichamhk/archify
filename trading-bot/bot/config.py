@@ -55,6 +55,10 @@ class Config:
     latency_slippage_pct: float = 0.01
     network_fee_usd: float = 0.10
 
+    wallets_file: str = "wallets.json"
+    rpc_url: str = "https://api.mainnet-beta.solana.com"  # or env SOLANA_RPC_URL
+    rpc_pause_seconds: float = 0.3
+
     jupiter_url: str = "https://lite-api.jup.ag/swap/v1"
 
     def __post_init__(self):
